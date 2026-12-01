@@ -18,6 +18,7 @@ no kernel modules, no MachineConfig.
 - [Install](#install)
 - [Use](#use)
 - [What happens when](#what-happens-when)
+- [USB storage in the guest](#usb-storage-in-the-guest)
 - [Troubleshooting](#troubleshooting)
 - [Limits](#limits)
 - [Development](#development)
@@ -345,6 +346,50 @@ For the guest, every interruption is the device being unplugged and plugged in a
 | Device moved to another port or node | A redirection that selects by vendor/product/serial follows it, through the agent of the other node. One that names a `USBDevice` stays with that port. |
 | Redirection deleted, or access revoked | The device is unplugged from the VM and the node's own drivers get it back. |
 
+## USB storage in the guest
+
+A file system mounted from a redirected USB stick does not survive the replug on its own.
+After a live migration, or any other interruption from the table above, the stick is back in
+the VM within seconds, but under a new device name: what was `/dev/sda` returns as
+`/dev/sdb`. A mount made by device name still points at the old one, and every access to it
+fails with `Input/output error`.
+
+To recover by hand, in the guest:
+
+    sudo umount -l /mnt/key
+    sudo mount LABEL=MY_KEY /mnt/key
+
+To have the guest recover by itself, mount by label (or UUID) and on demand instead of by
+device name. `lsblk -o NAME,FSTYPE,LABEL,UUID` shows both. Add one line to `/etc/fstab`:
+
+    LABEL=MY_KEY  /mnt/key  exfat  nofail,x-systemd.automount,x-systemd.device-timeout=30s  0 0
+
+and activate it without a reboot. The unit name is the mount point with `/` turned into `-`:
+
+    sudo systemctl daemon-reload
+    sudo systemctl start mnt-key.automount
+
+| Option | Why |
+| --- | --- |
+| `LABEL=…` or `UUID=…` | Finds the stick whatever device name it gets. |
+| `nofail` | The guest boots normally when the stick is not attached. |
+| `x-systemd.automount` | Mounts on first access. systemd drops the mount when the device goes away and mounts again on the next access after it is back. |
+| `x-systemd.device-timeout=30s` | An access while the stick is away waits this long for it instead of the default 90 s. |
+
+What this does not change:
+
+- An access during the gap (about 6 to 10 s for a live migration) waits or fails.
+- A program that holds a file on the stick open across the gap gets an error and has to open
+  the file again. Software that reads its key file once per check is fine; software that
+  keeps it open is not.
+- Writes that had not reached the stick when the stream ended are lost. Mount read-only
+  (`ro` in the options) if the guest only reads from it.
+
+This configuration follows from how systemd handles removable devices; it has not yet been
+run through a live migration with this operator. The replug itself cannot be avoided: the
+redirection stream belongs to one QEMU process and cannot be handed to the one on the
+migration target.
+
 ## Troubleshooting
 
 Start with the message of the redirection; it names what is missing.
@@ -365,6 +410,7 @@ Start with the message of the redirection; it names what is missing.
 | `virtual machine "…" runs without USB redirection` | Add `clientPassthrough: {}` and restart the VM. A running VM does not get slots without a restart. |
 | Stays in `Connecting` | The message is the agent's last error, from the API server or from `usbredirect`. All four slots in use is one cause; see the agent's log on the device's node. |
 | No `USBDevice` for a stick | No agent on that node (`nodeSelector`), or the device is a hub. |
+| `Input/output error` on a mounted USB stick after a live migration | The stick was replugged and has a new device name. See [USB storage in the guest](#usb-storage-in-the-guest). |
 
 To try the stream without the operator's bookkeeping, run the `redirect` subcommand in the
 agent pod of the device's node, with the bus and device number from `oc get usbdevice -o yaml`:
@@ -384,6 +430,9 @@ In a Linux guest, `lsusb` and `dmesg` show the device arriving like any other ho
   browser.
 - The traffic goes through the API server and virt-handler. Fine for a license key, slow for
   mass storage.
+- A mounted USB stick goes stale at every replug, including live migration, unless the guest
+  mounts it as described in [USB storage in the guest](#usb-storage-in-the-guest). That is
+  the one case where the guest needs configuration.
 - A VM has four redirection slots; `virtctl usbredir` uses the same ones.
 - Software that checks its license key continuously sees it missing for the seconds of a
   live migration.

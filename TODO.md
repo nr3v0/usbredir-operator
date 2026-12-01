@@ -7,6 +7,9 @@ Roughly in order of how much each one matters for real use.
 - [ ] Test with the real license dongle and its vendor software (Sentinel/HASP, CodeMeter,
       and the like), including how the software reacts to the unplug and replug of a live
       migration.
+- [ ] Test the automount configuration from the README (*USB storage in the guest*) across
+      a live migration. Seen on the test cluster: a stick mounted by device name gives
+      `Input/output error` after migrating, because it returns as a new device.
 - [ ] Test a Windows guest. Nothing should be needed in the guest, but it has not been tried.
 - [ ] Review the console pages in a browser: the VM *USB devices* tab, the *Attach* dialog,
       *Compute > USB devices* and its *Edit access* dialog. So far they only type-check, build
