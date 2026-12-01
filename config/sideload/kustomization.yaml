@@ -1,0 +1,21 @@
+# config/default with images that hack/sideload.sh copied straight into the nodes' container
+# storage. For trying things out on a cluster without a usable registry; a real installation
+# pushes the images to a registry and uses config/default (make images push deploy).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../default
+images:
+- name: quay.io/nr3v0/usbredir-operator
+  newName: localhost/usbredir-operator
+  newTag: dev
+- name: quay.io/nr3v0/usbredir-console-plugin
+  newName: localhost/usbredir-console-plugin
+  newTag: dev
+patches:
+# The images exist on the nodes only; the agents inherit the manager's pull policy.
+- target: {kind: Deployment}
+  patch: |
+    - op: replace
+      path: /spec/template/spec/containers/0/imagePullPolicy
+      value: Never

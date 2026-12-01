@@ -1,0 +1,13 @@
+# Run the agent on every node, and let the VMs of namespace "licensing" use the license
+# dongle (any port, any node).
+apiVersion: usbredir.openshift.works/v1alpha1
+kind: USBRedirConfig
+metadata:
+  name: cluster
+spec:
+  # nodeSelector:
+  #   node-role.kubernetes.io/worker: ""
+  devicePolicies:
+  - vendorID: "0529"      # as "oc get usbdevices" shows it
+    productID: "0001"
+    namespaces: [licensing]

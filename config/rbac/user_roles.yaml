@@ -1,0 +1,49 @@
+# What the users of a namespace may do: whoever can edit VMs there can plug in the USB devices
+# that the cluster admin allowed for that namespace (USBRedirConfig.spec.devicePolicies).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: usbredirection-editor
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+rules:
+- apiGroups: [usbredir.openshift.works]
+  resources: [usbredirections]
+  verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: usbredirection-viewer
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+- apiGroups: [usbredir.openshift.works]
+  resources: [usbredirections]
+  verbs: [get, list, watch]
+---
+# The device inventory is cluster-scoped, and the "Attach USB device" dialog of the console
+# lists it. Remove this binding to keep the inventory (vendor, product, serial number, node)
+# to cluster admins; users then have to be told the IDs of their device.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: usbredir-device-viewer
+rules:
+- apiGroups: [usbredir.openshift.works]
+  resources: [usbdevices]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: usbredir-device-viewer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: usbredir-device-viewer
+subjects:
+- kind: Group
+  apiGroup: rbac.authorization.k8s.io
+  name: system:authenticated

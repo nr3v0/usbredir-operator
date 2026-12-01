@@ -1,0 +1,88 @@
+apiVersion: console.openshift.io/v1
+kind: ConsolePlugin
+metadata:
+  name: usbredir-plugin
+spec:
+  displayName: USB devices for virtual machines
+  i18n:
+    loadType: Preload
+  backend:
+    type: Service
+    service:
+      name: usbredir-plugin
+      namespace: usbredir-operator
+      port: 9443
+      basePath: /
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: usbredir-plugin
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: usbredir-plugin-cert
+spec:
+  selector:
+    app.kubernetes.io/name: usbredir-plugin
+  ports:
+  - {name: https, port: 9443, targetPort: 9443}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: usbredir-plugin-nginx
+data:
+  nginx.conf: |
+    error_log /dev/stderr warn;
+    events {}
+    http {
+      access_log         off;
+      include            /etc/nginx/mime.types;
+      default_type       application/octet-stream;
+      server {
+        listen              9443 ssl;
+        listen              [::]:9443 ssl;
+        ssl_certificate     /var/cert/tls.crt;
+        ssl_certificate_key /var/cert/tls.key;
+        root                /usr/share/nginx/html;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: usbredir-plugin
+  labels:
+    app.kubernetes.io/name: usbredir-plugin
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: usbredir-plugin
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: usbredir-plugin
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: plugin
+        image: usbredir-console-plugin:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 9443
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+        - {name: cert, mountPath: /var/cert, readOnly: true}
+        - {name: nginx-conf, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf, readOnly: true}
+      volumes:
+      - name: cert
+        secret: {secretName: usbredir-plugin-cert}
+      - name: nginx-conf
+        configMap: {name: usbredir-plugin-nginx}

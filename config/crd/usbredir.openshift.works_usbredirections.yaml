@@ -1,0 +1,122 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.0
+  name: usbredirections.usbredir.openshift.works
+spec:
+  group: usbredir.openshift.works
+  names:
+    kind: USBRedirection
+    listKind: USBRedirectionList
+    plural: usbredirections
+    shortNames:
+    - usbredir
+    singular: usbredirection
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.vmName
+      name: VM
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.deviceName
+      name: Device
+      type: string
+    - jsonPath: .status.nodeName
+      name: Node
+      type: string
+    - jsonPath: .status.message
+      name: Message
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          USBRedirection plugs one USB device of a node into one virtual machine. The device shows up
+          on the VM's USB controller; the guest needs no software for it. The VM needs
+          spec.template.spec.domain.devices.clientPassthrough.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              device:
+                description: device selects the USB device.
+                properties:
+                  name:
+                    description: name of a USBDevice. It pins the redirection to one
+                      port of one node.
+                    type: string
+                  nodeName:
+                    type: string
+                  productID:
+                    pattern: ^[0-9a-f]{4}$
+                    type: string
+                  serial:
+                    type: string
+                  vendorID:
+                    pattern: ^[0-9a-f]{4}$
+                    type: string
+                type: object
+                x-kubernetes-validations:
+                - message: set either name or vendorID
+                  rule: has(self.name) != has(self.vendorID)
+              vmName:
+                description: vmName is the VirtualMachine, in this namespace, that
+                  gets the device.
+                minLength: 1
+                type: string
+            required:
+            - device
+            - vmName
+            type: object
+          status:
+            properties:
+              busID:
+                type: string
+              deviceName:
+                description: |-
+                  deviceName is the USBDevice this redirection holds, also while the VM is not running.
+                  A device is held by one redirection.
+                type: string
+              message:
+                type: string
+              nodeName:
+                type: string
+              phase:
+                enum:
+                - Pending
+                - Connecting
+                - Attached
+                type: string
+              productID:
+                type: string
+              vendorID:
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

@@ -1,0 +1,51 @@
+{
+  "name": "usbredir-plugin",
+  "version": "0.1.0",
+  "description": "OpenShift console plugin: plug USB devices of cluster nodes into virtual machines",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "npm run clean && NODE_ENV=production npm run webpack",
+    "build-dev": "npm run clean && npm run webpack",
+    "start": "npm run webpack -- serve --progress",
+    "typecheck": "tsc --noEmit",
+    "webpack": "node -r ts-node/register ./node_modules/.bin/webpack"
+  },
+  "devDependencies": {
+    "@openshift-console/dynamic-plugin-sdk": "4.22.0",
+    "@openshift-console/dynamic-plugin-sdk-webpack": "4.22.0",
+    "@patternfly/react-core": "^6.4.3",
+    "@patternfly/react-icons": "^6.4.0",
+    "@patternfly/react-table": "^6.4.3",
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.28",
+    "copy-webpack-plugin": "^14.0.0",
+    "css-loader": "^7.1.4",
+    "i18next": "^25.8.18",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-i18next": "~16.5.8",
+    "react-router": "~7.13.1",
+    "style-loader": "^4.0.0",
+    "ts-loader": "^9.5.4",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
+    "webpack": "^5.107.2",
+    "webpack-cli": "^7.0.3",
+    "webpack-dev-server": "^5.2.4"
+  },
+  "consolePlugin": {
+    "name": "usbredir-plugin",
+    "version": "0.1.0",
+    "displayName": "USB devices for virtual machines",
+    "description": "Adds a USB devices tab to virtual machines and a cluster-wide USB device inventory.",
+    "exposedModules": {
+      "vmUSBTab": "./components/VMUSBTab",
+      "usbDevicesPage": "./components/USBDevicesPage"
+    },
+    "dependencies": {
+      "@console/pluginAPI": ">=4.19.0-0"
+    }
+  }
+}

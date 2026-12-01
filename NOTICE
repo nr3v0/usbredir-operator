@@ -1,0 +1,57 @@
+usbredir-operator
+Copyright 2026 Nate Revo
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project was written with the assistance of Claude Code (Anthropic).
+
+It builds on the work of others. None of their source code is copied into this
+repository; they are used as libraries, as a base image, or as a program the
+container image carries and runs.
+
+Runs at run time, shipped in the operator image
+------------------------------------------------
+usbredir (the "usbredirect" tool and its libraries)
+  https://gitlab.freedesktop.org/spice/usbredir
+  Tools: GPL-2.0-or-later. Libraries: LGPL-2.1-or-later.
+  Installed unmodified from the CentOS Stream "usbredir-tools" package and
+  run as a separate process. Its source is available from the URL above and
+  from the CentOS Stream source repositories.
+
+CentOS Stream 10 (base image of the operator image)
+  https://www.centos.org/centos-stream/
+
+Red Hat Universal Base Image 9 and nginx (console plugin image)
+  https://catalog.redhat.com/software/base-images
+  https://nginx.org/  (BSD-2-Clause)
+
+Relied on in the cluster
+------------------------
+KubeVirt: the "clientPassthrough" USB redirection slots and the "usbredir"
+subresource of a VirtualMachineInstance are KubeVirt features; this operator
+is a client of them.
+  https://kubevirt.io/  (Apache-2.0)
+
+QEMU usb-redir, libvirt
+  https://www.qemu.org/  https://libvirt.org/
+
+Go libraries (see go.mod and go.sum for the full list and versions)
+--------------------------------------------------------------------
+sigs.k8s.io/controller-runtime, k8s.io/api, k8s.io/apimachinery,
+k8s.io/client-go, k8s.io/utils     Apache-2.0   The Kubernetes Authors
+github.com/gorilla/websocket        BSD-2-Clause The Gorilla WebSocket Authors
+sigs.k8s.io/controller-tools (code and CRD generation, build time only)
+                                    Apache-2.0   The Kubernetes Authors
+
+Console plugin (see console-plugin/package.json and package-lock.json)
+----------------------------------------------------------------------
+@openshift-console/dynamic-plugin-sdk   Apache-2.0   Red Hat
+PatternFly (@patternfly/react-*)        MIT          Red Hat
+React                                   MIT          Meta Platforms
+i18next, react-i18next                  MIT
+
+Trademarks
+----------
+Red Hat, OpenShift and CentOS are trademarks of Red Hat, Inc. Kubernetes and
+KubeVirt are trademarks of The Linux Foundation. This project is not
+affiliated with, endorsed by or supported by any of them.

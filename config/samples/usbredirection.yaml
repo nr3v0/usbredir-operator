@@ -1,0 +1,13 @@
+# The VM needs spec.template.spec.domain.devices.clientPassthrough: {} (and a restart after
+# adding it). The guest needs nothing.
+apiVersion: usbredir.openshift.works/v1alpha1
+kind: USBRedirection
+metadata:
+  name: license-key
+  namespace: licensing
+spec:
+  vmName: license-server
+  device:
+    vendorID: "0529"
+    productID: "0001"
+    # serial: "1234ABCD"   # when there is more than one of them

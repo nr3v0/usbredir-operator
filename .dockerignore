@@ -1,0 +1,10 @@
+console-plugin
+bin
+ocp
+.git
+.github
+*.md
+LICENSE
+NOTICE
+config
+hack

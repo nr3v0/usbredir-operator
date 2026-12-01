@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: usbredir-operator
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: usbredir-agent
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: usbredir-operator
+rules:
+- apiGroups: [usbredir.openshift.works]
+  resources: [usbredirconfigs, usbredirections, usbdevices]
+  verbs: [get, list, watch, patch, update]
+- apiGroups: [usbredir.openshift.works]
+  resources: [usbredirconfigs/status, usbredirections/status]
+  verbs: [get, patch, update]
+# The agent DaemonSet is owned by the config (OwnerReferencesPermissionEnforcement).
+- apiGroups: [usbredir.openshift.works]
+  resources: [usbredirconfigs/finalizers]
+  verbs: [update]
+# Whether a redirection's VM is running, and with USB redirection enabled.
+- apiGroups: [kubevirt.io]
+  resources: [virtualmachineinstances]
+  verbs: [get, list, watch]
+- apiGroups: [""]
+  resources: [events]
+  verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: usbredir-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: usbredir-operator
+subjects:
+- kind: ServiceAccount
+  name: usbredir-operator
+  namespace: usbredir-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: usbredir-operator
+rules:
+# Its own pod: the agents run the image the manager runs.
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get]
+- apiGroups: [apps]
+  resources: [daemonsets]
+  verbs: [get, list, watch, create, update, patch, delete]
+- apiGroups: [coordination.k8s.io]
+  resources: [leases]
+  verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: usbredir-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: usbredir-operator
+subjects:
+- kind: ServiceAccount
+  name: usbredir-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: usbredir-agent
+rules:
+- apiGroups: [usbredir.openshift.works]
+  resources: [usbdevices, usbdevices/status]
+  verbs: [get, list, watch, create, update, patch, delete]
+- apiGroups: [usbredir.openshift.works]
+  resources: [usbredirections]
+  verbs: [get, list, watch]
+- apiGroups: [""]
+  resources: [nodes]
+  verbs: [get]
+# Plugging a device into a VM: the "usbredir" stream of the running VM. This reaches every VM
+# of the cluster that has USB redirection enabled; which device goes where is decided by the
+# USBRedirections and the device policies.
+- apiGroups: [subresources.kubevirt.io]
+  resources: [virtualmachineinstances/usbredir]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: usbredir-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: usbredir-agent
+subjects:
+- kind: ServiceAccount
+  name: usbredir-agent
+  namespace: usbredir-operator
+---
+# The agent opens the nodes' USB devices, which takes a privileged container.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: usbredir-agent-privileged
+rules:
+- apiGroups: [security.openshift.io]
+  resources: [securitycontextconstraints]
+  resourceNames: [privileged]
+  verbs: [use]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: usbredir-agent-privileged
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: usbredir-agent-privileged
+subjects:
+- kind: ServiceAccount
+  name: usbredir-agent

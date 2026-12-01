@@ -1,0 +1,41 @@
+[
+  {
+    "type": "console.tab/horizontalNav",
+    "properties": {
+      "model": { "group": "kubevirt.io", "version": "v1", "kind": "VirtualMachine" },
+      "page": { "name": "%plugin__usbredir-plugin~USB devices%", "href": "usb" },
+      "component": { "$codeRef": "vmUSBTab" }
+    }
+  },
+  {
+    "type": "console.page/route",
+    "properties": {
+      "path": "/usb-devices",
+      "component": { "$codeRef": "usbDevicesPage" }
+    }
+  },
+  {
+    "type": "console.navigation/href",
+    "properties": {
+      "id": "usbredir-devices",
+      "name": "%plugin__usbredir-plugin~USB devices%",
+      "href": "/usb-devices",
+      "perspective": "admin",
+      "section": "compute",
+      "insertAfter": "hardwaredevices"
+    },
+    "flags": { "required": ["CAN_LIST_NODE"] }
+  },
+  {
+    "type": "console.navigation/href",
+    "properties": {
+      "id": "usbredir-devices-virt-perspective",
+      "name": "%plugin__usbredir-plugin~USB devices%",
+      "href": "/usb-devices",
+      "perspective": "virtualization-perspective",
+      "section": "compute-virt-perspective",
+      "insertAfter": "hardwaredevices-virt-perspective"
+    },
+    "flags": { "required": ["CAN_LIST_NODE"] }
+  }
+]
