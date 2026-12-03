@@ -133,7 +133,7 @@ const AttachUSBModal: FC<Props> = ({ vm, redirections, onClose }) => {
           <Alert variant="info" isInline title={t('No USB device is available to this project')}>
             {hidden > 0
               ? t(
-                  '{{count}} USB devices are plugged into the cluster, but none is allowed for project {{namespace}}. A cluster administrator grants access under Compute > USB devices.',
+                  '{{count}} USB devices are plugged into the cluster, but none is allowed for project {{namespace}}. A cluster administrator grants access under Compute > Hardware devices > USB devices.',
                   { count: hidden, namespace },
                 )
               : t('No USB device is plugged into a node that runs the agent.')}

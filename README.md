@@ -304,14 +304,23 @@ does not have the images.
 
 Console:
 
-- **Compute > USB devices** (cluster admin): what is plugged in where, *Edit access* to allow
-  projects to use a device, and which VM has it.
+- **Compute > Hardware devices > USB devices** tab (cluster admin): what is plugged in where,
+  *Edit access* to allow projects to use a device, and which VM has it.
 - **VirtualMachine > USB devices** tab: *Attach USB device* and the state of each device. If
   the VM has no USB redirection slots yet, attaching adds them to its configuration; the VM
   then has to be restarted once.
 
 The tab sits next to *Configuration* rather than inside it: the Configuration page of the
 KubeVirt plugin has a fixed set of sections and no extension point, the tab bar has one.
+
+The *Hardware devices* page also belongs to the KubeVirt plugin, and its two tabs (*PCI host
+devices*, *Mediated devices*) are a fixed list with no extension point either. To get a third
+tab there, this plugin takes the page over: it registers the exact paths `/hardwaredevices`,
+`/hardwaredevices/mediated` and `/hardwaredevices/usb`, which the console prefers over the
+KubeVirt plugin's prefix route, and draws the page itself. The two original tabs are rebuilt
+from the same source, `permittedHostDevices` of the HyperConverged resource. The cost: if a
+later KubeVirt plugin changes its page, this copy hides the change until it is updated. With
+the plugin disabled, the original page is back.
 
 Or with `oc`:
 

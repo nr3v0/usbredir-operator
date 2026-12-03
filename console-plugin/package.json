@@ -39,10 +39,10 @@
     "name": "usbredir-plugin",
     "version": "0.1.0",
     "displayName": "USB devices for virtual machines",
-    "description": "Adds a USB devices tab to virtual machines and a cluster-wide USB device inventory.",
+    "description": "Adds a USB devices tab to virtual machines and to Compute > Hardware devices.",
     "exposedModules": {
       "vmUSBTab": "./components/VMUSBTab",
-      "usbDevicesPage": "./components/USBDevicesPage"
+      "hardwareDevicesPage": "./components/HardwareDevicesPage"
     },
     "dependencies": {
       "@console/pluginAPI": ">=4.19.0-0"

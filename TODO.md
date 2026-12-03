@@ -12,8 +12,12 @@ Roughly in order of how much each one matters for real use.
       `Input/output error` after migrating, because it returns as a new device.
 - [ ] Test a Windows guest. Nothing should be needed in the guest, but it has not been tried.
 - [ ] Review the console pages in a browser: the VM *USB devices* tab, the *Attach* dialog,
-      *Compute > USB devices* and its *Edit access* dialog. So far they only type-check, build
-      and load.
+      *Compute > Hardware devices* with its *USB devices* tab and the *Edit access* dialog.
+      So far they only type-check, build and load. For *Hardware devices*, compare the *PCI
+      host devices* and *Mediated devices* tabs with the KubeVirt plugin's own (disable this
+      plugin to see them), with entries in `permittedHostDevices`.
+- [ ] Ask the KubeVirt plugin for an extension point on the *Hardware devices* page, so this
+      plugin can add its tab instead of replacing the page.
 - [ ] Test the paths that were not exercised: revoking a policy while a device is attached,
       physically moving a stick to another port and to another node, two redirections racing
       for one device, all four slots of a VM in use.

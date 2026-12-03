@@ -22,7 +22,6 @@ import {
   Radio,
   Spinner,
   TextInput,
-  Title,
 } from '@patternfly/react-core';
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import {
@@ -60,28 +59,70 @@ const samePolicy = (p: DevicePolicy, d: USBDeviceKind, bySerial: boolean) =>
   (p.serial ?? '') === (bySerial ? (d.status?.serial ?? '') : '') &&
   !p.nodeName;
 
-const AccessModal: FC<{ device: USBDeviceKind; config: USBRedirConfigKind; onClose: () => void }> = ({
-  device,
-  config,
-  onClose,
-}) => {
+/** Whether the policy applies to the device, by the operator's rules (empty field: any). */
+const matches = (p: DevicePolicy, d: USBDeviceKind) =>
+  p.vendorID === d.status?.vendorID &&
+  (!p.productID || p.productID === d.status?.productID) &&
+  (!p.serial || p.serial === d.status?.serial) &&
+  (!p.nodeName || p.nodeName === d.status?.nodeName);
+
+const parseNamespaces = (value: string) => [
+  ...new Set(
+    value
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ),
+];
+
+const validNamespace = (ns: string) =>
+  ns === '*' || (ns.length <= 63 && /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(ns));
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+const AccessModal: FC<{
+  device: USBDeviceKind;
+  config: USBRedirConfigKind;
+  holder?: USBRedirectionKind;
+  onClose: () => void;
+}> = ({ device, config, holder, onClose }) => {
   const { t } = useTranslation(I18N);
   const serial = device.status?.serial;
   const policies = config.spec?.devicePolicies ?? [];
   const [bySerial, setBySerial] = useState(
     !!serial && !policies.some((p) => samePolicy(p, device, false)),
   );
-  const current = (scope: boolean) =>
-    policies.find((p) => samePolicy(p, device, scope))?.namespaces.join(', ') ?? '';
-  const [value, setValue] = useState(() => current(bySerial));
+  const currentList = (scope: boolean) =>
+    policies.find((p) => samePolicy(p, device, scope))?.namespaces ?? [];
+  const [value, setValue] = useState(() => currentList(bySerial).join(', '));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
 
+  const namespaces = parseNamespaces(value);
+  const invalid = namespaces.filter((ns) => !validNamespace(ns));
+  const before = currentList(bySerial);
+  const unchanged = sameSet(namespaces, before);
+  const removing = namespaces.length === 0 && before.length > 0;
+  // Rules this dialog does not edit and that also apply to the device. Emptying the field
+  // does not take their access away, so say so instead of pretending.
+  const others = policies.filter((p) => matches(p, device) && !samePolicy(p, device, bySerial));
+  const stillAllowed = (ns: string) =>
+    namespaces.includes('*') ||
+    namespaces.includes(ns) ||
+    others.some((p) => p.namespaces.includes('*') || p.namespaces.includes(ns));
+  const holderNamespace = holder?.metadata?.namespace;
+  const unplugs = !!holderNamespace && !unchanged && !stillAllowed(holderNamespace);
+  const describe = (p: DevicePolicy) =>
+    [
+      p.serial
+        ? t('serial {{serial}}', { serial: p.serial })
+        : t('every {{id}} device', { id: deviceID(p) }),
+      p.nodeName ? t('on node {{node}}', { node: p.nodeName }) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
   const save = async () => {
-    const namespaces = value
-      .split(/[\s,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
     const rest = policies.filter((p) => !samePolicy(p, device, bySerial));
     const next: DevicePolicy[] = namespaces.length
       ? [
@@ -100,13 +141,15 @@ const AccessModal: FC<{ device: USBDeviceKind; config: USBRedirConfigKind; onClo
       await k8sPatch({
         model: USBRedirConfigModel,
         resource: config,
-        data: [
-          {
-            op: config.spec?.devicePolicies ? 'replace' : 'add',
-            path: '/spec/devicePolicies',
-            value: next,
-          },
-        ],
+        data: !config.spec
+          ? [{ op: 'add', path: '/spec', value: { devicePolicies: next } }]
+          : [
+              {
+                op: config.spec.devicePolicies ? 'replace' : 'add',
+                path: '/spec/devicePolicies',
+                value: next,
+              },
+            ],
       });
       onClose();
     } catch (e) {
@@ -133,7 +176,7 @@ const AccessModal: FC<{ device: USBDeviceKind; config: USBRedirConfigKind; onClo
               isDisabled={!serial}
               onChange={() => {
                 setBySerial(true);
-                setValue(current(true));
+                setValue(currentList(true).join(', '));
               }}
               label={t('This device only (serial {{serial}})', { serial: serial || '-' })}
             />
@@ -143,27 +186,85 @@ const AccessModal: FC<{ device: USBDeviceKind; config: USBRedirConfigKind; onClo
               isChecked={!bySerial}
               onChange={() => {
                 setBySerial(false);
-                setValue(current(false));
+                setValue(currentList(false).join(', '));
               }}
               label={t('Every {{id}} device, on any node', { id: deviceID(device.status) })}
             />
           </FormGroup>
           <FormGroup label={t('Projects')} fieldId="usbredir-namespaces">
-            <TextInput id="usbredir-namespaces" value={value} onChange={(_e, v) => setValue(v)} />
+            <TextInput
+              id="usbredir-namespaces"
+              value={value}
+              validated={invalid.length ? 'error' : 'default'}
+              onChange={(_e, v) => setValue(v)}
+            />
             <FormHelperText>
               <HelperText>
-                <HelperTextItem>
-                  {t('Comma-separated project names, or * for every project. Empty removes access.')}
-                </HelperTextItem>
+                {invalid.length ? (
+                  <HelperTextItem variant="error">
+                    {t('Not a project name: {{names}}', { names: invalid.join(', ') })}
+                  </HelperTextItem>
+                ) : removing ? (
+                  <HelperTextItem variant="warning">
+                    {t('Empty: saving removes this access ({{projects}}).', {
+                      projects: before.join(', '),
+                    })}
+                  </HelperTextItem>
+                ) : namespaces.length === 0 ? (
+                  <HelperTextItem>
+                    {t(
+                      'No access is granted at this scope. Enter comma-separated project names, or * for every project.',
+                    )}
+                  </HelperTextItem>
+                ) : (
+                  <HelperTextItem>
+                    {t('Comma-separated project names, or * for every project. Empty removes access.')}
+                  </HelperTextItem>
+                )}
               </HelperText>
             </FormHelperText>
           </FormGroup>
         </Form>
+        {others.length > 0 && (
+          <Alert
+            variant="info"
+            isInline
+            title={t('Other rules also give access to this device')}
+            style={{ marginTop: 16 }}
+          >
+            <ul>
+              {others.map((p, i) => (
+                <li key={i}>
+                  {describe(p)}: {p.namespaces.map((ns) => (ns === '*' ? t('All projects') : ns)).join(', ')}
+                </li>
+              ))}
+            </ul>
+            {t('They are not changed here. Switch the scope above, or edit')}{' '}
+            <ResourceLink groupVersionKind={USBRedirConfigGVK} name={CONFIG_NAME} inline />
+          </Alert>
+        )}
+        {unplugs && holder && (
+          <Alert
+            variant="warning"
+            isInline
+            title={t('Saving unplugs the device from {{vm}}', { vm: holder.spec.vmName })}
+            style={{ marginTop: 16 }}
+          >
+            {t('Project {{namespace}} loses access, and its virtual machine is using the device.', {
+              namespace: holderNamespace,
+            })}
+          </Alert>
+        )}
         {error && <Alert variant="danger" isInline title={error} style={{ marginTop: 16 }} />}
       </ModalBody>
       <ModalFooter>
-        <Button variant="primary" onClick={save} isDisabled={saving} isLoading={saving}>
-          {t('Save')}
+        <Button
+          variant={removing ? 'danger' : 'primary'}
+          onClick={save}
+          isDisabled={saving || unchanged || invalid.length > 0}
+          isLoading={saving}
+        >
+          {removing ? t('Remove access') : t('Save')}
         </Button>
         <Button variant="link" onClick={onClose}>
           {t('Cancel')}
@@ -173,8 +274,11 @@ const AccessModal: FC<{ device: USBDeviceKind; config: USBRedirConfigKind; onClo
   );
 };
 
-/** Compute > USB devices: what is plugged into the nodes, who may attach it, who has it. */
-const USBDevicesPage: FC = () => {
+/**
+ * The USB devices tab of Compute > Hardware devices: what is plugged into the nodes, who may
+ * attach it, who has it.
+ */
+const USBDevicesTab: FC = () => {
   const { t } = useTranslation(I18N);
   const [devices, loaded, loadError] = useK8sWatchResource<USBDeviceKind[]>({
     groupVersionKind: USBDeviceGVK,
@@ -222,15 +326,12 @@ const USBDevicesPage: FC = () => {
 
   return (
     <>
-      <PageSection>
-        <Title headingLevel="h1">{t('USB devices')}</Title>
-        <Content component="p">
+      <PageSection hasBodyWrapper={false}>
+        <Content component="p" style={{ marginBottom: 16 }}>
           {t(
             'USB devices plugged into cluster nodes. Allow a project to use a device here; its users then attach it from the USB devices tab of a virtual machine, where it shows up like a locally plugged device.',
           )}
         </Content>
-      </PageSection>
-      <PageSection>
         {error && <Alert variant="danger" isInline title={error} style={{ marginBottom: 16 }} />}
         {configsLoaded && !config && (
           <Alert
@@ -351,10 +452,10 @@ const USBDevicesPage: FC = () => {
         )}
       </PageSection>
       {editing && config && (
-        <AccessModal device={editing} config={config} onClose={() => setEditing(undefined)} />
+        <AccessModal device={editing} config={config} holder={holder(editing)} onClose={() => setEditing(undefined)} />
       )}
     </>
   );
 };
 
-export default USBDevicesPage;
+export default USBDevicesTab;
